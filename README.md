@@ -12,6 +12,44 @@ Interactive 3-screen presentation proof-of-concept for **El Corazón como Portal
   - Atomic `payment_processing` claim/release prevents duplicate Zoom meetings on concurrent `/pay` requests, and `DELETE` returns `409 Conflict` while a payment is in flight.
   - `ProxyFix` + `Flask-Limiter` (`memory://`, single Gunicorn worker `--workers 1 --threads 4`), `MAX_CONTENT_LENGTH` (64 KiB), `safeHttpUrl()` link scheme validation, and 40-bit random `ses_`/`pay_` IDs.
 
+## Prerequisites
+
+Create and activate a **Server-to-Server OAuth** app in the Zoom App Marketplace to obtain:
+- `account_id`
+- `client_id`
+- `client_secret`
+
+Enable the meeting scopes required for checking availability, creating sessions, and demo cleanup:
+- `meeting:read:list_meetings:admin` (list upcoming meetings)
+- `meeting:write:meeting:admin` (create meetings)
+- `meeting:delete:meeting:admin` (delete test meetings)
+
+> **Demo defaults:** The UI sends `timezone: "America/Bogota"`, `duration_minutes: 60`, and `amount_usd: 50.0`. Those values can be changed via the JSON API if needed.
+
+## Windows Local PoC Setup
+
+### Option 1: Docker Desktop on Windows (Recommended)
+
+Use Docker Desktop with **Linux containers (WSL2 backend)** so the app runs under Gunicorn exactly as packaged. Use a named volume (`zoom_sched_data`) rather than a Windows host bind-mount to avoid SQLite WAL locking/permission issues.
+
+```powershell
+docker build -t zoom-sched-poc .
+docker run --rm -p 8000:8000 -v zoom_sched_data:/app/data zoom-sched-poc
+```
+
+Open `http://localhost:8000` in your browser.
+
+### Option 2: Native Windows with `uv` (No Docker)
+
+If you cannot run Docker Desktop, install `uv` and run the app with Flask's built-in server (`gunicorn` is Unix-only; `tzdata` is included for `ZoneInfo("America/Bogota")` on Windows):
+
+```powershell
+uv sync
+uv run flask --app "app:create_app()" run --port 8000
+```
+
+Omit `--debug` when presenting a live demo (reloads reset the in-memory rate limiter and enable the interactive Werkzeug debugger).
+
 ## Local Development
 
 ```bash
